@@ -113,10 +113,21 @@ in
   };
 
   # The VMs' disk images are rewritten in place; on btrfs, copy-on-write
-  # would fragment them. New files under these directories inherit +C.
+  # would fragment them and, with the root's zstd compression, turn every
+  # flush a guest asks for into a rewrite of compressed extents. New files
+  # and directories under these directories inherit +C. Each VM's own
+  # directory, where its images live, gets it as well, since it can be
+  # made before the attribute reaches the directory above it. A VM's
+  # scratch image, made anew at each boot, takes +C at its next boot; its
+  # store and cache images keep copy-on-write until they are made anew.
   systemd.tmpfiles.rules = [
     "d ${config.services.crucible-ci-runner-vms.stateDirectory} 0755 root root -"
     "h ${config.services.crucible-ci-runner-vms.stateDirectory} - - - - +C"
+  ]
+  ++ map (
+    name: "h ${config.services.crucible-ci-runner-vms.stateDirectory}/${name} - - - - +C"
+  ) (lib.attrNames config.microvm.vms)
+  ++ [
     "d /var/lib/crucible-ci-sccache 0700 root root -"
     "h /var/lib/crucible-ci-sccache - - - - +C"
   ];
