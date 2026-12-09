@@ -23,6 +23,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Local checkout until it's pushed; switch to github:willothy/openboot then.
+    openboot = {
+      url = "git+file:///home/willothy/work/foss/openboot";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
+      inputs.lanzaboote.follows = "lanzaboote";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake/beta";
       inputs = {
@@ -131,6 +139,7 @@
             ./modules/nixos/refind/default.nix
             ./hosts/nostromo
             inputs.lanzaboote.nixosModules.lanzaboote
+            inputs.openboot.nixosModules.default
             # nostromo runs no CI, so ci-runner-desktop stays out: see
             # hosts/nostromo/default.nix.
             home-manager.nixosModules.home-manager

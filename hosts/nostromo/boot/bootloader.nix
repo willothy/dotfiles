@@ -8,7 +8,9 @@
 
   boot.lanzaboote = {
     enable = true;
-    bootloader = "refind";
+    # openboot replaced rEFInd; set this back to "refind" to return to it (and
+    # disable boot.loader.openboot). The refind block below is unused until then.
+    # bootloader = "refind";
     pkiBundle = "/var/lib/sbctl";
     configurationLimit = 50;
 
@@ -46,6 +48,17 @@
         rev = "main";
         sha256 = "sha256-34+MkvWEp3xq6Di1uWKR4ieaG4t2rufnRRN1/V0WRfw=";
       };
+    };
+  };
+
+  # openboot goes first in BootOrder. lanzaboote still installs systemd-boot,
+  # which stays next in BootOrder and as the removable fallback, as a backup;
+  # openboot hides it from its menu.
+  boot.loader.openboot = {
+    enable = true;
+    settings = {
+      log = true;
+      display.resolution = "3440x1440";
     };
   };
 

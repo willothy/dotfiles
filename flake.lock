@@ -652,6 +652,32 @@
         "type": "github"
       }
     },
+    "openboot": {
+      "inputs": {
+        "lanzaboote": [
+          "lanzaboote"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796809835,
+        "narHash": "sha256-njR5yhlecRU1hQstiUa94bDdE6kbEh6lnSaTjblbO7o=",
+        "ref": "refs/heads/main",
+        "rev": "b5aae57b56efb3f55e0198a626c526bb1bc749a5",
+        "revCount": 83,
+        "type": "git",
+        "url": "file:///home/willothy/work/foss/openboot"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/willothy/work/foss/openboot"
+      }
+    },
     "pre-commit": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -720,6 +746,7 @@
         "neovim-nightly-overlay": "neovim-nightly-overlay",
         "nixpkgs": "nixpkgs_5",
         "onepassword-shell-plugins": "onepassword-shell-plugins",
+        "openboot": "openboot",
         "rex": "rex",
         "rex-linux": "rex-linux",
         "rust-overlay": "rust-overlay_2",
