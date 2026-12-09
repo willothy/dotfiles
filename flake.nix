@@ -128,7 +128,6 @@
           specialArgs = linuxContext // { inherit system; };
 
           modules = [
-            { disabledModules = [ "system/boot/loader/refind/refind.nix" ]; }
             ./modules/nixos/refind/default.nix
             ./hosts/nostromo
             inputs.lanzaboote.nixosModules.lanzaboote

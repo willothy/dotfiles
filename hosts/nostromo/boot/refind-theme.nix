@@ -3,7 +3,7 @@
 with lib;
 
 let
-  cfg = config.boot.loader.refind;
+  cfg = config.boot.loader.refind-custom;
 
   mkTheme = name: src: pkgs.stdenv.mkDerivation {
     pname = "refind-theme-${name}";
@@ -36,7 +36,7 @@ let
 
 in
 {
-  options.boot.loader.refind = {
+  options.boot.loader.refind-custom = {
     themes = mkOption {
       type = types.attrsOf types.package;
       default = { };
@@ -67,7 +67,7 @@ in
       }
     ];
 
-    boot.loader.refind.additionalFiles =
+    boot.loader.refind-custom.additionalFiles =
       let themePackage = mkTheme cfg.theme cfg.themes.${cfg.theme};
       in mkThemeFiles cfg.theme themePackage;
   };

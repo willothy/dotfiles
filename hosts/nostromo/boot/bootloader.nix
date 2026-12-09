@@ -1,29 +1,4 @@
 { config, lib, pkgs, inputs, ... }:
-let
-  version = "0.14.2";
-
-  # rEFInd's official binary release, built by the project rather than by
-  # nixpkgs.
-  #
-  # nixpkgs builds refind against gnu-efi 4, and that binary loads correctly
-  # here - LoadImage succeeds - then hangs before its first console write,
-  # before it even reads refind.conf. nixpkgs' older gnu-efi 3 build of the
-  # same version works, and so does this one. All three were compared by
-  # chainloading them from the working bootloader, which is also why this is a
-  # binary release rather than a source build: it is the artifact that was
-  # actually verified to boot on this machine.
-  refindUpstream =
-    let
-      zip = pkgs.fetchurl {
-        url = "https://downloads.sourceforge.net/project/refind/${version}/refind-bin-${version}.zip";
-        hash = "sha256-QQx4KMT+wvIXm9lWBzUiQVgx0nwAQWOBuPcRU8GQoxE=";
-      };
-    in
-    pkgs.runCommand "refind-bin-${version}" { nativeBuildInputs = [ pkgs.unzip ]; } ''
-      unzip -j ${zip} 'refind-bin-${version}/refind/refind_x64.efi' -d .
-      install -Dm444 refind_x64.efi $out/share/refind/refind_x64.efi
-    '';
-in
 {
   imports = [
     ./refind-theme.nix
@@ -38,7 +13,7 @@ in
     configurationLimit = 50;
 
     refind = {
-      package = refindUpstream;
+      package = pkgs.refind;
 
       extraConfig = ''
         # Pin the GOP mode to the panel's native resolution. The kernel
@@ -91,7 +66,7 @@ in
     enable = false;
   };
 
-  boot.loader.refind = {
+  boot.loader.refind-custom = {
     enable = false;
     themes = {
       catppuccin = pkgs.fetchFromGitHub {

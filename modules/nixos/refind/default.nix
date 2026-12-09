@@ -12,16 +12,12 @@ let
     literalExpression
     types
     ;
-  cfg = config.boot.loader.refind;
+  cfg = config.boot.loader.refind-custom;
   efi = config.boot.loader.efi;
 in
 {
-  meta = {
-    inherit (pkgs.refind.meta) maintainers;
-  };
-
   options = {
-    boot.loader.refind = {
+    boot.loader.refind-custom = {
       enable = mkEnableOption "the rEFInd boot loader";
       extraConfig = lib.mkOption {
         default = "";
