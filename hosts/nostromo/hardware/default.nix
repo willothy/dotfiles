@@ -27,6 +27,12 @@
     # firmware's framebuffer until the greeter.
     moduleParams.nvidia-drm.fbdev = lib.mkForce 0;
 
+    # Steps of nvidia's first modeset to leave out when it takes over the
+    # firmware's display with the same timings (nvkms-boot-handoff.patch):
+    # 1 assign SOR, 2 timings, 4 tiles, 8 VSC SDP, 16 dither, 32 OR control,
+    # 64 attach connector, 128 viewports, 256 DVC/FRL, 512 LUT.
+    moduleParams.nvidia-modeset.handoff_skip = 1023;
+
     powerManagement.enable = false;
     open = true;
 

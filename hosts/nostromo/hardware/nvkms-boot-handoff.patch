@@ -1,3 +1,15 @@
+diff --git a/src/nvidia-modeset/os-interface/include/nvidia-modeset-os-interface.h b/src/nvidia-modeset/os-interface/include/nvidia-modeset-os-interface.h
+index 8097941..51722f2 100644
+--- a/src/nvidia-modeset/os-interface/include/nvidia-modeset-os-interface.h
++++ b/src/nvidia-modeset/os-interface/include/nvidia-modeset-os-interface.h
+@@ -121,6 +121,7 @@ enum NvKmsFrlRateForce nvkms_force_frl_rate(void);
+ NvBool nvkms_conceal_vrr_caps(void);
+ NvBool nvkms_enhanced_pcon_support(void);
+ NvBool nvkms_output_rounding_fix(void);
++NvU32 nvkms_handoff_skip(void);
+ NvBool nvkms_disable_hdmi_frl(void);
+ NvBool nvkms_disable_vrr_memclk_switch(void);
+ NvBool nvkms_hdmi_deepcolor(void);
 diff --git a/src/nvidia-modeset/src/nvkms-evo4.c b/src/nvidia-modeset/src/nvkms-evo4.c
 index f8596ae..2f7c180 100644
 --- a/src/nvidia-modeset/src/nvkms-evo4.c
@@ -22,7 +34,7 @@ index f8596ae..2f7c180 100644
                                               &pOutput->head[head].multiTileConfig,
                                               pInput->head[head].pTimings,
 diff --git a/src/nvidia-modeset/src/nvkms-modeset.c b/src/nvidia-modeset/src/nvkms-modeset.c
-index 443426a..4077d99 100644
+index 443426a..faa76a7 100644
 --- a/src/nvidia-modeset/src/nvkms-modeset.c
 +++ b/src/nvidia-modeset/src/nvkms-modeset.c
 @@ -90,6 +90,7 @@
@@ -33,12 +45,38 @@ index 443426a..4077d99 100644
  
  #include "dp/nvdp-connector.h"
  #include "dp/nvdp-device.h"
-@@ -292,6 +293,43 @@ static NvBool IsPreSyncptSpecified(
+@@ -292,6 +293,69 @@ static NvBool IsPreSyncptSpecified(
      return FALSE;
  }
  
 +static NvU32 handoffArmed[0x4000 / 4];
 +static NvBool handoffSnapped;
++
++/*
++ * Heads the first modeset takes over from the firmware with the timings it
++ * already drives. nvkms_handoff_skip() picks which of the modeset's steps to
++ * leave out for them, to find the one that blanks the screen.
++ */
++static NvU32 handoffAdoptMask;
++
++enum {
++    HANDOFF_SKIP_ASSIGN_SOR  = NVBIT(0),
++    HANDOFF_SKIP_TIMINGS     = NVBIT(1),
++    HANDOFF_SKIP_MULTI_TILE  = NVBIT(2),
++    HANDOFF_SKIP_VSC_SDP     = NVBIT(3),
++    HANDOFF_SKIP_DITHER      = NVBIT(4),
++    HANDOFF_SKIP_CONTROL_OR  = NVBIT(5),
++    HANDOFF_SKIP_ATTACH      = NVBIT(6),
++    HANDOFF_SKIP_VIEWPORTS   = NVBIT(7),
++    HANDOFF_SKIP_DVC_FRL     = NVBIT(8),
++    HANDOFF_SKIP_LUT         = NVBIT(9),
++};
++
++static NvBool HandoffSkip(NvU32 head, NvU32 step)
++{
++    return ((handoffAdoptMask & NVBIT(head)) != 0) &&
++           ((nvkms_handoff_skip() & step) != 0);
++}
 +
 +/*
 + * The bpc the firmware drives pConnectorEvo at, if it's still scanning out
@@ -77,7 +115,7 @@ index 443426a..4077d99 100644
  static NvBool
  GetColorFormatAndColorRange(
      const NVDispEvoRec *pDispEvo,
-@@ -338,7 +376,8 @@ GetColorFormatAndColorRange(
+@@ -338,7 +402,8 @@ GetColorFormatAndColorRange(
      if (pRequestHead->colorBpcSpecified) {
          requestedColorBpc = pRequestHead->colorBpc;
      } else {
@@ -87,7 +125,7 @@ index 443426a..4077d99 100644
      }
  
      /*
-@@ -798,6 +837,26 @@ static NvU32 GetFreeHeads(const NVDevEvoRec *pDevEvo,
+@@ -798,6 +863,26 @@ static NvU32 GetFreeHeads(const NVDevEvoRec *pDevEvo,
  {
      NvU32 foundHead = NV_INVALID_HEAD;
  
@@ -114,7 +152,7 @@ index 443426a..4077d99 100644
      for (NvS32 head = (pDevEvo->numHeads - 1); head >= 0; head--) {
          if (HeadIsFree(pDevEvo, apiHead, freeHwHeadsMask, head)) {
              if ((foundHead == NV_INVALID_HEAD) ||
-@@ -937,6 +996,17 @@ static NvBool AssignProposedHwHeadsGeneric(
+@@ -937,6 +1022,17 @@ static NvBool AssignProposedHwHeadsGeneric(
                                             freeHwHeadsMask);
              if (foundHead != NV_INVALID_HEAD) {
                  foundHeadsMask = NVBIT(foundHead);
@@ -132,11 +170,125 @@ index 443426a..4077d99 100644
              }
          }
  
-@@ -4430,6 +4500,64 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
+@@ -2987,10 +3083,13 @@ ApplyProposedModeSetHwStateOneHeadPreUpdate(
+         nvEvoDpyColorToPixelDepth(&pProposedApiHead->attributes.color);
+     pHeadState->audio = pProposedHead->audio;
+ 
+-    nvEvoSetTimings(pDispEvo, head, updateState);
++    if (!HandoffSkip(head, HANDOFF_SKIP_TIMINGS)) {
++        nvEvoSetTimings(pDispEvo, head, updateState);
++    }
+ 
+     pHeadState->multiTileConfig = pProposedHead->multiTileConfig;
+-    if (pDispEvo->pDevEvo->hal->SetMultiTileConfig != NULL) {
++    if ((pDispEvo->pDevEvo->hal->SetMultiTileConfig != NULL) &&
++        !HandoffSkip(head, HANDOFF_SKIP_MULTI_TILE)) {
+         pDispEvo->pDevEvo->hal->SetMultiTileConfig(pDispEvo,
+                                                    head,
+                                                    &pProposedHead->timings,
+@@ -2998,39 +3097,50 @@ ApplyProposedModeSetHwStateOneHeadPreUpdate(
+                                                    &pHeadState->multiTileConfig,
+                                                    pModesetUpdateState);
+     }
+-    nvEvoSetDpVscSdp(pDispEvo, head, &pProposedApiHead->infoFrame,
+-                     &pProposedApiHead->attributes.color, updateState);
+-
+-    nvSetDitheringEvo(pDispEvo,
+-                      head,
+-                      &pProposedApiHead->attributes.dithering,
+-                      updateState);
++    if (!HandoffSkip(head, HANDOFF_SKIP_VSC_SDP)) {
++        nvEvoSetDpVscSdp(pDispEvo, head, &pProposedApiHead->infoFrame,
++                         &pProposedApiHead->attributes.color, updateState);
++    }
+ 
+-    nvEvoHeadSetControlOR(pDispEvo,
++    if (!HandoffSkip(head, HANDOFF_SKIP_DITHER)) {
++        nvSetDitheringEvo(pDispEvo,
+                           head,
+-                          &pProposedApiHead->attributes.color,
++                          &pProposedApiHead->attributes.dithering,
+                           updateState);
++    }
+ 
+-    /* Update hardware's current color format and colorRange */
+-    nvUpdateCurrentHardwareColorFormatAndRangeEvo(pDispEvo,
+-                                                 head,
+-                                                 &pProposedApiHead->attributes.color,
+-                                                 updateState);
++    if (!HandoffSkip(head, HANDOFF_SKIP_CONTROL_OR)) {
++        nvEvoHeadSetControlOR(pDispEvo,
++                              head,
++                              &pProposedApiHead->attributes.color,
++                              updateState);
+ 
+-    nvEvoAttachConnector(pProposedHead->pConnectorEvo,
+-                         head,
+-                         isPrimaryHead,
+-                         pProposedHead->pDpLibModesetState,
+-                         pModesetUpdateState);
++        /* Update hardware's current color format and colorRange */
++        nvUpdateCurrentHardwareColorFormatAndRangeEvo(pDispEvo,
++                                                     head,
++                                                     &pProposedApiHead->attributes.color,
++                                                     updateState);
++    }
+ 
+-    nvSetViewPortsEvo(pDispEvo, head, updateState);
++    if (!HandoffSkip(head, HANDOFF_SKIP_ATTACH)) {
++        nvEvoAttachConnector(pProposedHead->pConnectorEvo,
++                             head,
++                             isPrimaryHead,
++                             pProposedHead->pDpLibModesetState,
++                             pModesetUpdateState);
++    }
+ 
+-    nvSetDVCEvo(pDispEvo, head,
+-                pProposedApiHead->attributes.dvc,
+-                updateState);
++    if (!HandoffSkip(head, HANDOFF_SKIP_VIEWPORTS)) {
++        nvSetViewPortsEvo(pDispEvo, head, updateState);
++    }
+ 
++    if (!HandoffSkip(head, HANDOFF_SKIP_DVC_FRL)) {
++        nvSetDVCEvo(pDispEvo, head,
++                    pProposedApiHead->attributes.dvc,
++                    updateState);
+ 
+-    nvHdmiFrlSetConfig(pDispEvo, head);
++        nvHdmiFrlSetConfig(pDispEvo, head);
++    }
+ }
+ 
+ /*!
+@@ -3334,7 +3444,9 @@ ApplyProposedModeSetStateOneApiHeadPreUpdate(
+     pApiHeadState->hwHeadsMask = pProposedApiHead->hwHeadsMask;
+     pDpyEvo->apiHead = apiHead;
+ 
+-    AssignSor(pDispEvo, pProposedApiHead, pWorkArea);
++    if (!HandoffSkip(proposedPrimaryHead, HANDOFF_SKIP_ASSIGN_SOR)) {
++        AssignSor(pDispEvo, pProposedApiHead, pWorkArea);
++    }
+ 
+     nvDpyUpdateHdmiPreModesetEvo(pDpyEvo);
+ 
+@@ -3361,7 +3473,9 @@ ApplyProposedModeSetStateOneApiHeadPreUpdate(
+      * Don't set the LUT notifier because we're already waiting on a core
+      * notifier for the update.
+      */
+-    nvEvoSetLut(pDispEvo, apiHead, FALSE /* kickoff */, &pProposedApiHead->lut);
++    if (!HandoffSkip(proposedPrimaryHead, HANDOFF_SKIP_LUT)) {
++        nvEvoSetLut(pDispEvo, apiHead, FALSE /* kickoff */, &pProposedApiHead->lut);
++    }
+ 
+     FOR_EACH_EVO_HW_HEAD_IN_MASK(pProposedApiHead->hwHeadsMask, head) {
+         const NvBool isPrimaryHead = (head == proposedPrimaryHead);
+@@ -4430,6 +4544,89 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
  
      nvEvoRemoveOverlappingFlipLockRequestGroupsForModeset(pDevEvo, pRequest);
  
 +    handoffSnapped = FALSE;
++    handoffAdoptMask = 0;
 +    if (pDevEvo->coreInitMethodsPending) {
 +        FOR_ALL_EVO_DISPLAYS(pDispEvo, dispIndex, pDevEvo) {
 +            const void *pCoreDma =
@@ -180,6 +332,30 @@ index 443426a..4077d99 100644
 +                    nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_PIXEL_CLOCK_FREQUENCY(head)),
 +                    nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_PIXEL_CLOCK_FREQUENCY_HI(head)));
 +
++                if ((pHead->pConnectorEvo != NULL) &&
++                    (pHead->pConnectorEvo ==
++                     pDispEvo->headState[head].pConnectorEvo) &&
++                    (nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_RASTER_SIZE(head)) ==
++                     (DRF_NUM(C97D, _HEAD_SET_RASTER_SIZE, _WIDTH, t->rasterSize.x) |
++                      DRF_NUM(C97D, _HEAD_SET_RASTER_SIZE, _HEIGHT, t->rasterSize.y))) &&
++                    (nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_RASTER_SYNC_END(head)) ==
++                     (DRF_NUM(C97D, _HEAD_SET_RASTER_SYNC_END, _X, t->rasterSyncEnd.x) |
++                      DRF_NUM(C97D, _HEAD_SET_RASTER_SYNC_END, _Y, t->rasterSyncEnd.y))) &&
++                    (nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_RASTER_BLANK_END(head)) ==
++                     (DRF_NUM(C97D, _HEAD_SET_RASTER_BLANK_END, _X, t->rasterBlankEnd.x) |
++                      DRF_NUM(C97D, _HEAD_SET_RASTER_BLANK_END, _Y, t->rasterBlankEnd.y))) &&
++                    (nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_RASTER_BLANK_START(head)) ==
++                     (DRF_NUM(C97D, _HEAD_SET_RASTER_BLANK_START, _X, t->rasterBlankStart.x) |
++                      DRF_NUM(C97D, _HEAD_SET_RASTER_BLANK_START, _Y, t->rasterBlankStart.y))) &&
++                    (nvDmaLoadPioMethod(pCoreDma, NVC97D_HEAD_SET_PIXEL_CLOCK_FREQUENCY(head)) ==
++                     (NvU32)t->pixelClockHz) &&
++                    ((t->pixelClockHz >> 32) == 0)) {
++                    handoffAdoptMask |= NVBIT(head);
++                    nvEvoLogDisp(pDispEvo, EVO_LOG_WARN,
++                        "handoff: adopting head%u, skipping steps 0x%x",
++                        head, nvkms_handoff_skip());
++                }
++
 +                nvEvoLogDisp(pDispEvo, EVO_LOG_WARN,
 +                    "handoff: head%u proposed connector=%s size=%ux%u "
 +                    "sync=%u,%u bend=%u,%u bstart=%u,%u pclk=%llu protocol=%d",
@@ -197,7 +373,7 @@ index 443426a..4077d99 100644
      updateCoreFirst = pDevEvo->coreInitMethodsPending;
      pDevEvo->coreInitMethodsPending = FALSE;
  
-@@ -4462,6 +4590,24 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
+@@ -4462,6 +4659,25 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
  
      AssignReplySuccess(pDevEvo, pRequest, pReply, pWorkArea);
  
@@ -218,7 +394,34 @@ index 443426a..4077d99 100644
 +                    "handoff: %u armed methods changed", changes);
 +        handoffSnapped = FALSE;
 +    }
++    handoffAdoptMask = 0;
 +
      pDevEvo->skipConsoleRestore = FALSE;
  
      pDevEvo->modesetOwnerOrSubOwnerChanged = FALSE;
+diff --git a/kernel-open/nvidia-modeset/nvidia-modeset-linux.c b/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
+index 69f853f..fc55ce1 100644
+--- a/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
++++ b/kernel-open/nvidia-modeset/nvidia-modeset-linux.c
+@@ -83,6 +83,9 @@
+ static bool output_rounding_fix = true;
+ module_param_named(output_rounding_fix, output_rounding_fix, bool, 0444);
+ 
++static unsigned int handoff_skip = 0x3ff;
++module_param_named(handoff_skip, handoff_skip, uint, 0644);
++
+ static bool disable_hdmi_frl = false;
+ module_param_named(disable_hdmi_frl, disable_hdmi_frl, bool, 0444);
+ 
+@@ -233,6 +236,11 @@ NvBool nvkms_enhanced_pcon_support(void)
+     return enhanced_pcon_support;
+ }
+ 
++NvU32 nvkms_handoff_skip(void)
++{
++    return handoff_skip;
++}
++
+ NvBool nvkms_output_rounding_fix(void)
+ {
+     return output_rounding_fix;
