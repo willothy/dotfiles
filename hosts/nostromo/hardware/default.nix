@@ -34,11 +34,22 @@
 
     # gsp_tu10x.bin is Turing firmware; this card uses the ga10x lineage. It is
     # 28MB of the ~111MB initrd, read by the firmware on every boot.
-    package = config.boot.kernelPackages.nvidiaPackages.stable.overrideAttrs (old: {
-      # generic.nix defaults postInstall to null, not "".
-      postInstall = (if old.postInstall == null then "" else old.postInstall) + ''
-        rm -f "$firmware"/lib/firmware/nvidia/*/gsp_tu10x.bin
-      '';
-    });
+    package =
+      let
+        stable = config.boot.kernelPackages.nvidiaPackages.stable.overrideAttrs (old: {
+          # generic.nix defaults postInstall to null, not "".
+          postInstall = (if old.postInstall == null then "" else old.postInstall) + ''
+            rm -f "$firmware"/lib/firmware/nvidia/*/gsp_tu10x.bin
+          '';
+        });
+      in
+      stable
+      // {
+        # Logs the firmware's display state next to the first modeset's, to
+        # see whether the boot mode can be kept instead of reset.
+        open = stable.open.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./nvkms-handoff-log.patch ];
+        });
+      };
   };
 }
