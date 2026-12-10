@@ -12,7 +12,8 @@
     # disable boot.loader.openboot). The refind block below is unused until then.
     # bootloader = "refind";
     pkiBundle = "/var/lib/sbctl";
-    configurationLimit = 50;
+    # Each generation is ~130MB on the 1.1G ESP.
+    configurationLimit = 5;
 
     refind = {
       package = pkgs.refind;
