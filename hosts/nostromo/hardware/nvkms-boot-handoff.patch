@@ -1,5 +1,28 @@
+diff --git a/src/nvidia-modeset/src/nvkms-evo4.c b/src/nvidia-modeset/src/nvkms-evo4.c
+index f8596ae..2f7c180 100644
+--- a/src/nvidia-modeset/src/nvkms-evo4.c
++++ b/src/nvidia-modeset/src/nvkms-evo4.c
+@@ -2479,7 +2479,17 @@ EvoAssignHwHeadMultiTileConfigDispOutputCA(
+         pOutput->head[head].multiTileConfig =
+             pInput->head[head].multiTileConfig;
+ 
+-        if (pInput->head[head].modesetRequested) {
++        /*
++         * Keep every tile of a head the firmware lit, even ones the new mode
++         * doesn't need: dropping one changes the head's tile ownership, which
++         * blanks it.
++         */
++        if (pInput->head[head].modesetRequested &&
++            !(pDevEvo->coreInitMethodsPending &&
++              (pInput->head[head].multiTileConfig.tilesMask != 0x0) &&
++              (nvkms_memcmp(&pInput->head[head].multiTileConfig,
++                            &pDispEvo->headState[head].multiTileConfig,
++                            sizeof(pInput->head[head].multiTileConfig)) == 0))) {
+             UnassignExtraOrIncompatibleTiles(pDispEvo,
+                                              &pOutput->head[head].multiTileConfig,
+                                              pInput->head[head].pTimings,
 diff --git a/src/nvidia-modeset/src/nvkms-modeset.c b/src/nvidia-modeset/src/nvkms-modeset.c
-index 443426a..96c94f5 100644
+index 443426a..4077d99 100644
 --- a/src/nvidia-modeset/src/nvkms-modeset.c
 +++ b/src/nvidia-modeset/src/nvkms-modeset.c
 @@ -90,6 +90,7 @@
@@ -91,7 +114,25 @@ index 443426a..96c94f5 100644
      for (NvS32 head = (pDevEvo->numHeads - 1); head >= 0; head--) {
          if (HeadIsFree(pDevEvo, apiHead, freeHwHeadsMask, head)) {
              if ((foundHead == NV_INVALID_HEAD) ||
-@@ -4430,6 +4489,64 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
+@@ -937,6 +996,17 @@ static NvBool AssignProposedHwHeadsGeneric(
+                                            freeHwHeadsMask);
+             if (foundHead != NV_INVALID_HEAD) {
+                 foundHeadsMask = NVBIT(foundHead);
++
++                /*
++                 * Start from the firmware's tiles and physical windows: the
++                 * hardware can't move them off an active head in one update.
++                 */
++                if (pDevEvo->coreInitMethodsPending &&
++                    (pDispEvo->headState[foundHead].pConnectorEvo ==
++                     pDpyEvo->pConnectorEvo)) {
++                    pProposedDisp->head[foundHead].multiTileConfig =
++                        pDispEvo->headState[foundHead].multiTileConfig;
++                }
+             }
+         }
+ 
+@@ -4430,6 +4500,64 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
  
      nvEvoRemoveOverlappingFlipLockRequestGroupsForModeset(pDevEvo, pRequest);
  
@@ -156,7 +197,7 @@ index 443426a..96c94f5 100644
      updateCoreFirst = pDevEvo->coreInitMethodsPending;
      pDevEvo->coreInitMethodsPending = FALSE;
  
-@@ -4462,6 +4579,24 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
+@@ -4462,6 +4590,24 @@ NvBool nvSetDispModeEvo(NVDevEvoPtr pDevEvo,
  
      AssignReplySuccess(pDevEvo, pRequest, pReply, pWorkArea);
  
