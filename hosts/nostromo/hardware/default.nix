@@ -45,10 +45,14 @@
       in
       stable
       // {
-        # Logs the firmware's display state next to the first modeset's, to
-        # see whether the boot mode can be kept instead of reset.
+        # The first modeset keeps the display on the head the firmware lit, so
+        # the boot screen hands off to the greeter without the DP link being
+        # retrained. The log patch records the firmware's state next to it.
         open = stable.open.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ./nvkms-handoff-log.patch ];
+          patches = (old.patches or [ ]) ++ [
+            ./nvkms-handoff-log.patch
+            ./nvkms-keep-firmware-head.patch
+          ];
         });
       };
   };
