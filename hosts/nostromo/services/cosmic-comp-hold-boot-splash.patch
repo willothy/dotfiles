@@ -1,0 +1,86 @@
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index cbc8938..6aaf686 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -157,6 +157,10 @@ pub struct SurfaceThreadState {
+     egui: EguiState,
+ 
+     last_sequence: Option<u32>,
++    /// Until the output first has something to show, whatever was on screen
++    /// before (a boot splash) stays there, for at most HOLD_LIMIT.
++    hold_started: Option<std::time::Instant>,
++    showed_content: bool,
+     /// Tracy frame that goes from vblank to vblank.
+     vblank_frame: Option<tracy_client::Frame>,
+     /// Frame name for the VBlank frame.
+@@ -554,6 +558,8 @@ fn surface_thread(
+         egui,
+ 
+         last_sequence: None,
++        hold_started: None,
++        showed_content: false,
+         vblank_frame: None,
+         vblank_frame_name,
+         time_since_presentation_plot_name,
+@@ -990,7 +996,61 @@ impl SurfaceThreadState {
+     }
+ 
+     #[profiling::function]
++    fn has_content(&self) -> bool {
++        let has_buffer = |surface: &WlSurface| {
++            with_renderer_surface_state(surface, |state| state.buffer().is_some())
++                .unwrap_or(false)
++        };
++        let output = self.mirroring.as_ref().unwrap_or(&self.output);
++
++        if smithay::desktop::layer_map_for_output(output)
++            .layers()
++            .any(|layer| has_buffer(layer.wl_surface()))
++        {
++            return true;
++        }
++
++        let shell = self.shell.read();
++        if shell
++            .session_lock
++            .as_ref()
++            .and_then(|lock| lock.surfaces.get(output))
++            .is_some_and(|surface| has_buffer(surface.wl_surface()))
++        {
++            return true;
++        }
++        shell
++            .workspaces
++            .active(output)
++            .is_some_and(|(_, workspace)| workspace.mapped().next().is_some())
++    }
++
++    fn holding_previous_content(&mut self) -> bool {
++        const HOLD_LIMIT: Duration = Duration::from_secs(10);
++
++        if self.showed_content {
++            return false;
++        }
++        let started = *self.hold_started.get_or_insert_with(std::time::Instant::now);
++        if started.elapsed() < HOLD_LIMIT && !self.has_content() {
++            return true;
++        }
++        self.showed_content = true;
++        false
++    }
++
+     fn redraw(&mut self, estimated_presentation: Duration) -> Result<()> {
++        if self.compositor.is_none() {
++            return Ok(());
++        }
++
++        if self.holding_previous_content() {
++            self.frame_callback_seq = self.frame_callback_seq.wrapping_add(1);
++            self.send_frame_callbacks();
++            self.queue_estimated_vblank(estimated_presentation, true);
++            return Ok(());
++        }
++
+         let Some(compositor) = self.compositor.as_mut() else {
+             return Ok(());
+         };

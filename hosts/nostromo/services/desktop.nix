@@ -32,6 +32,16 @@ in
   services.desktopManager.gnome.enable = false;
 
   services.desktopManager.cosmic.enable = true;
+
+  # cosmic-comp leaves the boot splash on screen until the greeter (or the
+  # session's wallpaper) has drawn, instead of showing an empty desktop first.
+  nixpkgs.overlays = [
+    (final: prev: {
+      cosmic-comp = prev.cosmic-comp.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./cosmic-comp-hold-boot-splash.patch ];
+      });
+    })
+  ];
   services.displayManager.cosmic-greeter.enable = true;
 
   systemd.tmpfiles.rules = [
