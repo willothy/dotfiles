@@ -665,11 +665,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796862375,
-        "narHash": "sha256-fCAkytJMeGX1o3YGeQkEcmJKBTMqu49b8tU6bZcKlt0=",
+        "lastModified": 1796863614,
+        "narHash": "sha256-+Ps+v27Dm4UbnEQLmNZkH6oEBLprAqRskTjxR1DJsXY=",
         "ref": "refs/heads/main",
-        "rev": "20799d9f23801def94d89b3d8763f04396624ca4",
-        "revCount": 94,
+        "rev": "bbb1f8d9265b32e0b047388474694e07145f052d",
+        "revCount": 95,
         "type": "git",
         "url": "file:///home/willothy/work/foss/openboot"
       },
