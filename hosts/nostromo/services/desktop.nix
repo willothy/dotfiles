@@ -1,8 +1,47 @@
-{ config, lib, pkgs, ... }: {
+{ config, lib, pkgs, globalUserInfo, ... }:
+let
+  # The firmware lights the monitor at 3440x1440@180, its preferred timing.
+  # Starting cosmic in that same mode lets nvidia take over the boot display
+  # without the monitor resyncing. Read-only, so changes made in Settings
+  # last until the next login.
+  outputs = pkgs.writeText "cosmic-comp-outputs.ron" ''
+    (
+        config: {
+            [
+                (
+                    connector: "DP-3",
+                    make: "PNP(AOC)",
+                    model: "CU34G2XP",
+                ),
+            ]: [
+                (
+                    mode: ((3440, 1440), Some(180000)),
+                    vrr: r#true,
+                    scale: 1.0,
+                    transform: Normal,
+                    position: (0, 0),
+                    enabled: r#true,
+                    xwayland_primary: true,
+                ),
+            ],
+        },
+    )
+  '';
+in
+{
   services.desktopManager.gnome.enable = false;
 
   services.desktopManager.cosmic.enable = true;
   services.displayManager.cosmic-greeter.enable = true;
+
+  systemd.tmpfiles.rules = [
+    "d /var/lib/cosmic-greeter/.local/state/cosmic-comp 0755 cosmic-greeter cosmic-greeter -"
+    "L+ /var/lib/cosmic-greeter/.local/state/cosmic-comp/outputs.ron - - - - ${outputs}"
+  ];
+  home-manager.users.${globalUserInfo.userName}.xdg.stateFile."cosmic-comp/outputs.ron" = {
+    source = outputs;
+    force = true;
+  };
 
   # greetd is Type=idle, which holds it back until the job queue drains or 5s
   # pass. NetworkManager-wait-online keeps the queue busy, so the greeter
