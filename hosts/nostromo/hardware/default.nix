@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   hardware.cpu.amd.updateMicrocode = true;
   hardware.i2c.enable = true;
@@ -21,6 +21,11 @@
 
   hardware.nvidia = {
     modesetting.enable = true;
+
+    # nvidia-drm's fbdev console evicts simpledrm and modesets to take over the
+    # screen, blanking the boot splash. Without it Plymouth stays on the
+    # firmware's framebuffer until the greeter.
+    moduleParams.nvidia-drm.fbdev = lib.mkForce 0;
 
     powerManagement.enable = false;
     open = true;
