@@ -45,14 +45,11 @@
       in
       stable
       // {
-        # The first modeset keeps the display on the head the firmware lit, so
-        # the boot screen hands off to the greeter without the DP link being
-        # retrained. The log patch records the firmware's state next to it.
+        # The first modeset takes over the firmware's display: same head, same
+        # bpc, so the boot screen hands off to the greeter without the monitor
+        # resyncing. It also logs what it changes in the firmware's state.
         open = stable.open.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [
-            ./nvkms-handoff-log.patch
-            ./nvkms-keep-firmware-head.patch
-          ];
+          patches = (old.patches or [ ]) ++ [ ./nvkms-boot-handoff.patch ];
         });
       };
   };
