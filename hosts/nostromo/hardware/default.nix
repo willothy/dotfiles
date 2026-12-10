@@ -31,7 +31,7 @@
     # firmware's display with the same timings (nvkms-boot-handoff.patch):
     # 1 assign SOR, 2 timings, 4 tiles, 8 VSC SDP, 16 dither, 32 OR control,
     # 64 attach connector, 128 viewports, 256 DVC/FRL, 512 LUT.
-    moduleParams.nvidia-modeset.handoff_skip = 1023;
+    moduleParams.nvidia-modeset.handoff_skip = 0;
 
     powerManagement.enable = false;
     open = true;

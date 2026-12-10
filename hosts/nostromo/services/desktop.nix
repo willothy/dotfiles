@@ -16,7 +16,7 @@ let
             ]: [
                 (
                     mode: ((3440, 1440), Some(180000)),
-                    vrr: r#true,
+                    vrr: r#false,
                     scale: 1.0,
                     transform: Normal,
                     position: (0, 0),
