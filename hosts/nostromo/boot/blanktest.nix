@@ -17,7 +17,7 @@ in
 
     boot.initrd.systemd.services.blanktest = {
       wantedBy = [ "initrd.target" ];
-      before = [ "initrd-switch-root.target" ];
+      before = [ "initrd.target" ];
       unitConfig.DefaultDependencies = false;
       serviceConfig = {
         Type = "oneshot";
