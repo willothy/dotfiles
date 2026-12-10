@@ -1,6 +1,7 @@
 { config, pkgs, ... }:
 {
   imports = [
+    ./blanktest.nix
     ./bootloader.nix
     ./kernel.nix
   ];
