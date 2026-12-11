@@ -63,7 +63,6 @@
     # Plymouth carries on from openboot's loading screen, so the boot is one
     # screen with one progress bar, from the menu to the greeter.
     plymouth.enable = true;
-    plymouth.keepFirmwareFramebuffer = true;
   };
 
   boot.loader.efi.canTouchEfiVariables = true;
