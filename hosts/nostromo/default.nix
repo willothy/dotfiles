@@ -70,6 +70,7 @@
     vulkan-tools
 
     capy
+    blender
   ];
 
   programs.vscode = {
