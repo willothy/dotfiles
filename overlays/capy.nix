@@ -1,11 +1,11 @@
 final: prev: {
   capy =
     let
-      version = "0.11.1";
+      version = "0.12.0";
 
       src = prev.fetchurl {
         url = "https://capy.ai/download/linux/x64/appimage";
-        hash = "sha256-ZCsWMBQT5CrMIMOpIx7BmGqYNQRe5cGGpxEOLYnwBA8=";
+        hash = "sha256-zrV9Q8RqVDvgSw1rTDQKnHrtk41AwLUlkcSygsvLzUw=";
       };
 
       appimageContents = prev.appimageTools.extractType2 {
